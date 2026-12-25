@@ -1,7 +1,6 @@
 FROM python:3.12-slim
-
 WORKDIR /app
-
-COPY checker.py .
-
-CMD ["python", "checker.py"]
+RUN pip install flask
+COPY app.py words.py ./
+EXPOSE 5000
+CMD ["python", "app.py"]
