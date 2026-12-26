@@ -51,6 +51,7 @@ HTML = """
         </form>
 
         {% if result %}
+            <p><strong>URL:</strong> {{ checked_url }}</p>
             <h2>Result: {{ result }}</h2>
             {% for reason in reasons %}
                 <p>{{ reason }}</p>
@@ -63,19 +64,21 @@ HTML = """
 
 @app.route("/", methods=["GET", "POST"])
 def home():
-
+    checked_url = None
     result = None
     reasons = []
 
     if request.method == "POST":
-
         url = request.form.get("url", "").strip()
-
         if url:
-            result, reasons = check_url(url)
+            data = check_url(url)
+            checked_url = data.get("url", url)
+            result = f"{data.get('risk_level', 'Unknown')} (Score: {data.get('risk_score', 0)})"
+            reasons = data.get("warnings", [])
 
     return render_template_string(
         HTML,
+        checked_url=checked_url,
         result=result,
         reasons=reasons
     )
