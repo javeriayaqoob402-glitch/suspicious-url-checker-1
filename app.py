@@ -36,6 +36,22 @@ HTML = """
             border: none;
             cursor: pointer;
         }
+
+        .safe-box {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .warn-box {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            background: #fef9c3;
+            color: #854d0e;
+        }
     </style>
 </head>
 
@@ -50,12 +66,23 @@ HTML = """
             <button type="submit">Check URL</button>
         </form>
 
-        {% if result %}
+        {% if checked_url %}
             <p><strong>URL:</strong> {{ checked_url }}</p>
-            <h2>Result: {{ result }}</h2>
-            {% for reason in reasons %}
-                <p>{{ reason }}</p>
-            {% endfor %}
+
+            {% if is_safe %}
+                <div class="safe-box">
+                    <h2>Successful</h2>
+                    <p>Tum isay khol sakte ho.</p>
+                    <p>{{ result }}</p>
+                </div>
+            {% else %}
+                <div class="warn-box">
+                    <h2>Result: {{ result }}</h2>
+                    {% for reason in reasons %}
+                        <p>{{ reason }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
         {% endif %}
     </div>
 </body>
@@ -67,20 +94,32 @@ def home():
     checked_url = None
     result = None
     reasons = []
+    is_safe = False
 
     if request.method == "POST":
         url = request.form.get("url", "").strip()
         if url:
             data = check_url(url)
             checked_url = data.get("url", url)
-            result = f"{data.get('risk_level', 'Unknown')} (Score: {data.get('risk_score', 0)})"
-            reasons = data.get("warnings", [])
+            score = data.get("risk_score", 0)
+            level = data.get("risk_level", "Unknown")
+            reasons = list(data.get("warnings", []))
+
+            # Suspicious keywords ki reason bhi list mein dikhane ke liye
+            if level != "Low" and not any("keyword" in r.lower() or "suspicious" in r.lower() for r in reasons):
+                if score > (2 if url.startswith("http://") else 0) + (3 if "://" in url and url.split("://", 1)[1].split("/")[0].replace(".", "").isdigit() else 0):
+                    reasons.append("Warning: Suspicious keyword detected in URL!")
+
+            result = f"{level} (Score: {score})"
+            has_warning = any("warning" in r.lower() or "missing" in r.lower() for r in reasons)
+            is_safe = (level == "Low" and not has_warning)
 
     return render_template_string(
         HTML,
         checked_url=checked_url,
         result=result,
-        reasons=reasons
+        reasons=reasons,
+        is_safe=is_safe
     )
 
 if __name__ == "__main__":
