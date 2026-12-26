@@ -1,49 +1,67 @@
+import os
 import re
-print("===== SUSPICIOUS URL CHECKER =====")
+import sys
 
-url = input("Enter website URL: ")
-
-suspicious_words = ["login", "verify", "free", "bank", "password"]
-risk_score = 0
-
-if url.startswith("http://"):
-    risk_score += 2
-
-if re.search(r"https?://\d+\.\d+\.\d+\.\d+", url):
-    risk_score += 3
-
-for word in suspicious_words:
-    if word in url.lower():
-        risk_score += 1
+SUSPICIOUS_WORDS = ["login", "verify", "free", "bank", "password"]
 
 
-print("Risk Score:", risk_score)
-if risk_score <= 1:
-    print("Risk Level: Low")
-elif risk_score <= 4:
-    print("Risk Level: Medium")
-else:
-    print("Risk Level: High")
-if re.search(r"https?://\d+\.\d+\.\d+\.\d+", url):
-    print("Warning: URL uses an IP address!")
-if url.startswith("http://"):
-    print("Warning: Insecure HTTP connection!")
-elif url.startswith("https://"):
-    print("HTTPS connection detected.")
-if not url.startswith(("http://", "https://")):
-    print("Invalid URL! Please enter a valid URL.")
-    exit()
+def check_url(url: str) -> dict:
+    url = (url or "").strip()
+    risk_score = 0
+    warnings = []
 
-found = False
+    if url.startswith("http://"):
+        risk_score += 2
+        warnings.append("Warning: Insecure HTTP connection!")
+    elif url.startswith("https://"):
+        warnings.append("HTTPS connection detected.")
+    else:
+        warnings.append("Warning: Missing http:// or https:// scheme!")
 
-for word in suspicious_words:
-    if word in url.lower():
-        found = True
+    if re.search(r"https?://\d+\.\d+\.\d+\.\d+", url):
+        risk_score += 3
+        warnings.append("Warning: URL uses an IP address!")
 
-if found:
-    print("Warning: Suspicious signs detected!")
-else:
-    print("No obvious suspicious signs found.")
-print("==========================")
-print("URL CHECKING COMPLETED")
-print("==========================")
+    for word in SUSPICIOUS_WORDS:
+        if word in url.lower():
+            risk_score += 1
+
+    if risk_score <= 1:
+        risk_level = "Low"
+    elif risk_score <= 4:
+        risk_level = "Medium"
+    else:
+        risk_level = "High"
+
+    return {
+        "url": url,
+        "risk_score": risk_score,
+        "risk_level": risk_level,
+        "warnings": warnings,
+    }
+
+
+def main() -> None:
+    print("===== SUSPICIOUS URL CHECKER =====")
+
+    url = os.getenv("TARGET_URL")
+    if not url and len(sys.argv) > 1:
+        url = sys.argv[1]
+    if not url and sys.stdin and sys.stdin.isatty():
+        url = input("Enter website URL: ").strip()
+
+    if not url:
+        raise ValueError(
+            "TARGET_URL environment variable or CLI argument is required in non-interactive mode."
+        )
+
+    result = check_url(url)
+    print("URL:", result["url"])
+    print("Risk Score:", result["risk_score"])
+    print("Risk Level:", result["risk_level"])
+    for warning in result["warnings"]:
+        print(warning)
+
+
+if __name__ == "__main__":
+    main()

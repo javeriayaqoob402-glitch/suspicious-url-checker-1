@@ -1,30 +1,84 @@
-import re
-from flask import Flask, request
-from words import suspicious_words
+from flask import Flask, request, render_template_string
+from checker import check_url
 
-app = Flask("app")
-FORM = '<h2>Suspicious URL Checker</h2><form method="post"><input name="url" size="40"> <button>Check</button></form>'
+app = Flask(__name__)
+
+HTML = """
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Suspicious URL Checker</title>
+    <style>
+        body {
+            font-family: Arial;
+            background: #f0f2f5;
+            text-align: center;
+            padding: 50px;
+        }
+
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            max-width: 500px;
+            margin: auto;
+        }
+
+        input {
+            padding: 12px;
+            width: 80%;
+        }
+
+        button {
+            padding: 12px 25px;
+            background: #2563eb;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>Suspicious URL Checker</h1>
+
+        <form method="POST">
+            <input type="text" name="url"
+                   placeholder="Enter website URL" required>
+            <br><br>
+            <button type="submit">Check URL</button>
+        </form>
+
+        {% if result %}
+            <h2>Result: {{ result }}</h2>
+            {% for reason in reasons %}
+                <p>{{ reason }}</p>
+            {% endfor %}
+        {% endif %}
+    </div>
+</body>
+</html>
+"""
 
 @app.route("/", methods=["GET", "POST"])
 def home():
-    if request.method == "GET":
-        return FORM
-    url = request.form["url"].strip()
-    if not url.startswith(("http://", "https://")):
-        return FORM + "<p>Invalid URL!</p>"
-    score = 0
-    notes = []
-    if url.startswith("http://"):
-        score += 2
-        notes.append("Insecure HTTP connection!")
-    if re.search(r"https?://\d+\.\d+\.\d+\.\d+", url):
-        score += 3
-        notes.append("URL uses an IP address!")
-    found = [w for w in suspicious_words if w in url.lower()]
-    score += len(found)
-    if found:
-        notes.append("Suspicious words detected!")
-    level = "Low" if score <= 1 else "Medium" if score <= 4 else "High"
-    return FORM + f"<p>Risk Score: {score}<br>Risk Level: {level}<br>" + "<br>".join(notes) + "</p>"
 
-app.run(host="0.0.0.0", port=5000)
+    result = None
+    reasons = []
+
+    if request.method == "POST":
+
+        url = request.form.get("url", "").strip()
+
+        if url:
+            result, reasons = check_url(url)
+
+    return render_template_string(
+        HTML,
+        result=result,
+        reasons=reasons
+    )
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=80)
